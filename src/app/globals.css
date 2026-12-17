@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --font-devanagari: var(--font-devanagari), "Noto Serif Devanagari", serif;
+
+  --color-saffron: #E8731A;
+  --color-saffron-hover: #CF5F0C;
+  --color-maroon: #6E1423;
+  --color-maroon-dark: #4F0D18;
+  --color-gold: #C9A24B;
+  --color-gold-light: #E4CB89;
+  --color-ivory: #FBF7F0;
+  --color-ivory-deep: #F4ECE0;
+  --color-ink: #1E1B18;
+  --color-muted: #6B645C;
+  --color-border: #EDE6DB;
+}
+
+:root {
+  --background: #FFFFFF;
+  --foreground: #1E1B18;
+  --card: #FFFFFF;
+  --card-foreground: #1E1B18;
+  --primary: #E8731A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FBF7F0;
+  --secondary-foreground: #1E1B18;
+  --accent: #6E1423;
+  --accent-foreground: #FFFFFF;
+  --muted: #FBF7F0;
+  --muted-foreground: #6B645C;
+  --border: #EDE6DB;
+  --ring: #C9A24B;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #FFFFFF;
+  color: #1E1B18;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+/* Custom warm luxury scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FBF7F0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D6C8B4;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #C9A24B;
+}
+
+/* Ken Burns 3-second hero animation */
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.08);
+  }
+}
+
+.animate-ken-burns {
+  animation: kenBurnsSlow 4s ease-out forwards;
+}
+
+/* Infinite ticker scroll */
+@keyframes tickerScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: tickerScroll 42s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ken-burns,
+  .animate-ticker {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Subtle luxury card shadow */
+.card-sacred {
+  background: #FFFFFF;
+  border: 1px solid #EDE6DB;
+  border-radius: 18px;
+  box-shadow: 0 4px 20px rgba(30, 27, 24, 0.04), 0 1px 3px rgba(110, 20, 35, 0.04);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
+}
+
+.card-sacred:hover {
+  border-color: #C9A24B;
+  box-shadow: 0 14px 36px rgba(110, 20, 35, 0.09), 0 4px 12px rgba(201, 162, 75, 0.14);
+}
