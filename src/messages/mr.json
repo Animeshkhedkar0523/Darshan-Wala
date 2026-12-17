@@ -1,0 +1,39 @@
+{
+  "topbar": {
+    "blessing": "सर्वे भवन्तु सुखिनः · प्रत्येक यात्रा श्रद्धेने",
+    "office": "पुणे कार्यालय"
+  },
+  "nav": {
+    "home": "मुख्यपृष्ठ",
+    "yatras": "यात्रा",
+    "circuits": "तीर्थ परिक्रमा",
+    "departures": "समूह प्रस्थान",
+    "buildMyYatra": "माझी यात्रा बनवा",
+    "gallery": "गॅलरी",
+    "about": "आमच्याबद्दल",
+    "contact": "संपर्क",
+    "login": "लॉगिन",
+    "customerLogin": "प्रवासी लॉगिन",
+    "staffLogin": "कर्मचारी लॉगिन",
+    "adminLogin": "प्रशासक लॉगिन"
+  },
+  "hero": {
+    "exploreCta": "यात्रा पहा",
+    "buildCta": "माझी यात्रा बनवा",
+    "searchTemple": "मंदिर किंवा परिक्रमा",
+    "searchMonth": "महिना निवडा",
+    "searchDuration": "कालावधी",
+    "searchBudget": "बजेट",
+    "searchCity": "प्रस्थान शहर",
+    "searchButton": "यात्रा शोधा"
+  },
+  "common": {
+    "enquire": "चौकशी करा",
+    "whatsapp": "व्हॉट्सॲप",
+    "viewYatra": "यात्रा पहा",
+    "from": "पासून",
+    "perPerson": "प्रति व्यक्ती",
+    "seniorFriendly": "ज्येष्ठांसाठी अनुकूल",
+    "bestSeller": "लोकप्रिय"
+  }
+}

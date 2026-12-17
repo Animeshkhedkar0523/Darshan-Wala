@@ -1,0 +1,39 @@
+{
+  "topbar": {
+    "blessing": "Sarve Bhavantu Sukhinah · Every Journey With Devotion",
+    "office": "Pune Office"
+  },
+  "nav": {
+    "home": "Home",
+    "yatras": "Yatras",
+    "circuits": "Temple Circuits",
+    "departures": "Group Departures",
+    "buildMyYatra": "Build My Yatra",
+    "gallery": "Gallery",
+    "about": "About",
+    "contact": "Contact",
+    "login": "Login",
+    "customerLogin": "Customer Login",
+    "staffLogin": "Staff Login",
+    "adminLogin": "Admin Login"
+  },
+  "hero": {
+    "exploreCta": "Explore Yatras",
+    "buildCta": "Build My Yatra",
+    "searchTemple": "Temple or Circuit",
+    "searchMonth": "Preferred Month",
+    "searchDuration": "Duration",
+    "searchBudget": "Budget",
+    "searchCity": "Departure City",
+    "searchButton": "Search Yatras"
+  },
+  "common": {
+    "enquire": "Enquire Now",
+    "whatsapp": "WhatsApp",
+    "viewYatra": "View Yatra",
+    "from": "from",
+    "perPerson": "per person",
+    "seniorFriendly": "Senior Friendly",
+    "bestSeller": "Best Seller"
+  }
+}
