@@ -2,6 +2,20 @@
 
 **Har Yatra, Shraddha Se** · Founded by Pravin in Pune, Maharashtra (`+91 98906 71071`).
 
+## Live Demo
+
+- **Production URL**: [https://darshan-wala.vercel.app](https://darshan-wala.vercel.app)
+- **Demo Mode**: Zero external dependencies (`NEXT_PUBLIC_DEMO_MODE=true`), preloaded with all 34 yatra plans, 11 circuits, 68 departures, and interactive `localStorage` persistence across public pages and portals.
+- **One-Click Demo Logins** (at [/login](https://darshan-wala.vercel.app/login)):
+  - **Admin**: `admin@darshanwala.com` / `Admin@123` → `/admin`
+  - **Staff**: `staff@darshanwala.com` / `Staff@123` → `/staff`
+  - **Customer**: `customer@darshanwala.com` / `Customer@123` → `/account`
+- **Demo Checkout**: Book any yatra for a simulated payment confirmation (`Demo payment – no money charged`) with instant GST Invoice PDF & Itinerary PDF downloads.
+- **How We Deployed**:
+  1. Linked project to Vercel (`npx vercel link --project darshan-wala`) with `bom1` Mumbai region and Hobby-compatible daily crons in `vercel.json`.
+  2. Added `NEXT_PUBLIC_DEMO_MODE=true`, `AUTH_SECRET`, and `NEXT_PUBLIC_SITE_URL=https://darshan-wala.vercel.app` to Vercel Production & Preview.
+  3. Deployed via `npx vercel --prod`.
+
 Built with **Next.js 15 (App Router) + TypeScript**, **Tailwind CSS v4**, **Framer Motion**, **Embla Carousel**, **Supabase (PostgreSQL, Auth, Storage, Realtime & Row Level Security)**, **Razorpay**, **Resend**, **Recharts**, **@react-pdf/renderer**, and **Vercel Analytics + Speed Insights**.
 
 ---
