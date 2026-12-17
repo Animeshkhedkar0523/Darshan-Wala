@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
 
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const BASE = "http://localhost:3000";
+const BASE = process.env.QA_BASE_URL || "http://localhost:3000";
 
 async function run() {
   const browser = await chromium.launch({

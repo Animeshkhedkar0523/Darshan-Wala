@@ -9,3 +9,6 @@ build/
 next-env.d.ts
 prisma/dev.db*
 public/uploads/
+
+.vercel
+.env*
