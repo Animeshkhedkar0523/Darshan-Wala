@@ -8,6 +8,8 @@ import { X, CheckCircle2, MessageCircle, Phone, Sparkles } from "lucide-react";
 import { buildWhatsAppUrl, SITE_INFO } from "@/lib/utils";
 import { submitEnquiryLead } from "@/app/actions/leads";
 import { SacredDivider } from "@/components/ornaments/SacredOrnaments";
+import { isDemoMode } from "@/lib/demo/config";
+import { writeDemoState } from "@/lib/demo/store";
 
 const EnquiryFormSchema = z.object({
   name: z.string().trim().min(2, "Please enter your name"),
@@ -105,6 +107,31 @@ export function EnquiryProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok) {
       setSubmitError(res.error);
       return;
+    }
+    if (isDemoMode()) {
+      writeDemoState(
+        (prev) => ({
+          ...prev,
+          leads: [
+            {
+              id: `l-${Date.now()}`,
+              name: values.name,
+              phone: values.phone,
+              city: values.departureCity,
+              yatra: values.yatraInterest,
+              travellers: values.travellersCount,
+              preferredMonth: values.preferredMonth,
+              source: "website_form",
+              status: "new",
+              staff: "Pravin",
+              createdAt: new Date().toISOString().slice(0, 10),
+            },
+            ...prev.leads,
+          ],
+        }),
+        "New Yatra Enquiry Received",
+        `${values.name} enquired about ${values.yatraInterest}`
+      );
     }
     setSubmittedLead(values);
     reset({

@@ -1,10 +1,22 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isDemoMode } from "@/lib/demo/config";
+import { DEMO_COOKIE_NAME, verifyDemoSession } from "@/lib/demo/session";
 
 async function requireRole(allowed: ("admin" | "staff" | "customer")[]) {
+  if (isDemoMode()) {
+    const cookieStore = await cookies();
+    const demoUser = await verifyDemoSession(cookieStore.get(DEMO_COOKIE_NAME)?.value);
+    if (!demoUser || !allowed.includes(demoUser.role)) {
+      throw new Error("Forbidden");
+    }
+    return { supabase: null, userId: demoUser.id, role: demoUser.role };
+  }
+
   const supabase = await createClient();
   if (!supabase) return { supabase: null, userId: null, role: null };
   const {

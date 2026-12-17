@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -26,6 +26,14 @@ import {
 } from "@/app/actions/portal";
 import { createClient } from "@/lib/supabase/client";
 import { buildWhatsAppUrl, formatINR, SITE_INFO } from "@/lib/utils";
+import { isDemoMode } from "@/lib/demo/config";
+import {
+  readDemoState,
+  writeDemoState,
+  type DemoBooking,
+  type DemoCustomRequest,
+  type DemoTraveller,
+} from "@/lib/demo/store";
 import type { YatraPackage } from "@/types/yatra";
 
 export function CustomerPortalClient({
@@ -43,10 +51,25 @@ export function CustomerPortalClient({
   userPhone: string;
   packages: YatraPackage[];
 }) {
-  const [travellers, setTravellers] = useState([
+  const [travellers, setTravellers] = useState<DemoTraveller[]>([
     { id: "tr-1", fullName: "Shri Arvind Deshmukh", age: 71, gender: "Male", relation: "Father", idType: "Aadhaar", medicalNotes: "Mild knee discomfort", wheelchairNeeded: true },
     { id: "tr-2", fullName: "Smt. Sunanda Deshmukh", age: 67, gender: "Female", relation: "Mother", idType: "Aadhaar", medicalNotes: "Low-spice satvik diet", wheelchairNeeded: false },
   ]);
+  const [bookings, setBookings] = useState<DemoBooking[]>([]);
+  const [customReqs, setCustomReqs] = useState<DemoCustomRequest[]>([]);
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    const sync = () => {
+      const st = readDemoState();
+      setTravellers(st.travellers);
+      setBookings(st.bookings);
+      setCustomReqs(st.customRequests);
+    };
+    sync();
+    window.addEventListener("dw:demo-updated", sync);
+    return () => window.removeEventListener("dw:demo-updated", sync);
+  }, []);
   const [newTraveller, setNewTraveller] = useState({
     fullName: "",
     age: 65,
@@ -81,12 +104,21 @@ export function CustomerPortalClient({
     if (!file) return;
     try {
       const supabase = createClient();
+      if (!supabase) throw new Error("Demo mode");
       const key = `${userId}/${travellerId}/${Date.now()}-${file.name}`;
       const { error } = await supabase.storage.from("traveller-docs").upload(key, file);
       if (error) throw error;
       toast.success("ID proof securely uploaded to private traveller-docs storage.");
     } catch {
-      toast.info("ID proof attached locally (connect Supabase Storage bucket for private cloud upload).");
+      if (isDemoMode()) {
+        writeDemoState((prev) => ({
+          ...prev,
+          travellers: prev.travellers.map((t) =>
+            t.id === travellerId ? { ...t, docFileName: file.name } : t
+          ),
+        }));
+      }
+      toast.success(`ID proof "${file.name}" attached in Demo Mode (visible to you & Admin/Staff).`);
     }
   };
 
@@ -153,47 +185,56 @@ export function CustomerPortalClient({
       {activeTab === "bookings" && (
         <div className="space-y-6">
           <h1 className="font-serif text-3xl font-semibold text-[#6E1423]">My Yatra Bookings</h1>
-          <div className="card-sacred p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EDE6DB] pb-4">
-              <div>
-                <span className="text-xs font-bold text-[#C9A24B]">DW-BK-2027-1001 · Deluxe Twin</span>
-                <h2 className="mt-1 font-serif text-2xl font-semibold text-[#6E1423]">
-                  Ashtavinayak Darshan ex-Pune (2D/1N)
-                </h2>
-                <p className="text-xs text-[#6B645C]">
-                  Departure: 14 Feb 2027 · Tour Manager: Milind Kulkarni ({SITE_INFO.phoneDisplay})
-                </p>
-              </div>
-              <span className="rounded-full bg-[#E8731A]/15 px-3 py-1 text-xs font-bold text-[#E8731A]">
-                Advance Paid (₹3,000 / ₹9,998)
-              </span>
-            </div>
+          {(bookings.length > 0 ? bookings.slice(0, 4) : [
+            { id: "b-1", ref: "DW-BK-2027-1001", customer: userName, packageSlug: "ashtavinayak-darshan-ex-pune", yatra: "Ashtavinayak Darshan ex-Pune (2D/1N)", tier: "Deluxe", travellers: 2, total: 9998, paid: 3000, status: "ADVANCE_PAID", staff: "Milind Kulkarni", date: "2027-02-14" },
+          ]).map((b) => {
+            const balance = Math.max(0, b.total - b.paid);
+            return (
+              <div key={b.id} className="card-sacred p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EDE6DB] pb-4">
+                  <div>
+                    <span className="text-xs font-bold text-[#C9A24B]">{b.ref} · {b.tier}</span>
+                    <h2 className="mt-1 font-serif text-2xl font-semibold text-[#6E1423]">
+                      {b.yatra}
+                    </h2>
+                    <p className="text-xs text-[#6B645C]">
+                      Departure: {b.date} · Tour Manager: {b.staff} ({SITE_INFO.phoneDisplay})
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#E8731A]/15 px-3 py-1 text-xs font-bold text-[#E8731A]">
+                    {b.status} ({formatINR(b.paid)} / {formatINR(b.total)})
+                  </span>
+                </div>
 
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href="/book/ashtavinayak-darshan-ex-pune?balance=6998&ref=DW-BK-2027-1001"
-                className="inline-flex min-h-[42px] items-center rounded-full bg-[#E8731A] px-5 text-xs font-semibold text-white"
-              >
-                Pay Balance Online ({formatINR(6998)})
-              </Link>
-              <a
-                href="/api/invoices/DW-BK-2027-1001"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#6E1423] px-5 text-xs font-semibold text-[#6E1423]"
-              >
-                <FileDown className="h-4 w-4" /> Download Invoice PDF
-              </a>
-              <a
-                href="/api/itinerary-pdf/ashtavinayak-darshan-ex-pune"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#EDE6DB] px-5 text-xs font-semibold text-[#1E1B18]"
-              >
-                <FileDown className="h-4 w-4 text-[#C9A24B]" /> Itinerary PDF
-              </a>
-            </div>
-          </div>
+                <div className="flex flex-wrap gap-3">
+                  {balance > 0 && (
+                    <Link
+                      href={`/book/${b.packageSlug}?balance=${balance}&ref=${b.ref}`}
+                      className="inline-flex min-h-[42px] items-center rounded-full bg-[#E8731A] px-5 text-xs font-semibold text-white"
+                    >
+                      Pay Balance Online ({formatINR(balance)})
+                    </Link>
+                  )}
+                  <a
+                    href={`/api/invoices/${b.ref}?title=${encodeURIComponent(b.yatra)}&total=${b.total}&paid=${b.paid}&customer=${encodeURIComponent(b.customer)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#6E1423] px-5 text-xs font-semibold text-[#6E1423]"
+                  >
+                    <FileDown className="h-4 w-4" /> Download Invoice PDF
+                  </a>
+                  <a
+                    href={`/api/itinerary-pdf/${b.packageSlug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#EDE6DB] px-5 text-xs font-semibold text-[#1E1B18]"
+                  >
+                    <FileDown className="h-4 w-4 text-[#C9A24B]" /> Itinerary PDF
+                  </a>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -202,58 +243,109 @@ export function CustomerPortalClient({
           <h1 className="font-serif text-3xl font-semibold text-[#6E1423]">
             My Custom Yatra Requests &amp; Quotations
           </h1>
-          <div className="card-sacred space-y-4 p-6">
-            <div className="flex flex-wrap justify-between gap-2">
-              <span className="text-xs font-bold text-[#C9A24B]">Ref: DW-CY-1042 · Quote: DW-QT-4821</span>
-              <span className="rounded-full bg-[#FBF7F0] px-3 py-1 text-xs font-bold uppercase text-[#6E1423]">
-                {quoteStatus.replace("_", " ")}
-              </span>
-            </div>
-            <h2 className="font-serif text-2xl font-semibold">
-              6D/5N Custom Kashi–Ayodhya–Prayagraj for 2 Seniors
-            </h2>
-            <p className="text-sm text-[#6B645C]">
-              Includes 4★ hotels near temples, private Innova, wheelchair/battery cart, Sugam
-              darshan passes, and pure-veg Maharashtrian meals.
-            </p>
-            <p className="font-serif text-2xl font-bold text-[#6E1423]">
-              Total Quote: {formatINR(58000)} ({formatINR(29000)} / person)
-            </p>
-            {quoteStatus === "sent" && (
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await customerRespondToQuotation("qt-1", "cr-1", "accepted");
-                    setQuoteStatus("accepted");
-                    toast.success("Quotation accepted! You can now pay advance to confirm.");
-                  }}
-                  className="min-h-[44px] rounded-full bg-[#1E6B43] px-6 text-xs font-semibold text-white"
-                >
-                  Accept Quotation
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await customerRespondToQuotation("qt-1", "cr-1", "revision_requested", "Please check direct Pune flight timing.");
-                    setQuoteStatus("revision_requested");
-                    toast.info("Revision request sent to Pravin's team.");
-                  }}
-                  className="min-h-[44px] rounded-full border border-[#6E1423] px-6 text-xs font-semibold text-[#6E1423]"
-                >
-                  Request Changes
-                </button>
+          {(customReqs.length > 0 ? customReqs : [
+            {
+              id: "cr-1",
+              ref: "DW-CY-1042",
+              customer: userName,
+              phone: userPhone,
+              temples: "Kashi Vishwanath, Ayodhya Ram Mandir, Prayagraj",
+              days: 6,
+              travellers: "2 Seniors (60+)",
+              stay: "4 Star Deluxe",
+              meals: "Pure Veg + Maharashtrian",
+              care: "Wheelchair, VIP Darshan",
+              estimate: "₹26,500 – ₹31,200 / person",
+              status: "quoted",
+              quote: {
+                quoteNumber: "DW-QT-4821",
+                title: "6D/5N Custom Kashi–Ayodhya–Prayagraj for 2 Seniors",
+                summary: "Includes 4★ hotels near temples, private Innova, wheelchair/battery cart, Sugam darshan passes, and pure-veg Maharashtrian meals.",
+                totalAmount: 58000,
+                perPersonPrice: 29000,
+                status: quoteStatus,
+              },
+            },
+          ]).map((reqItem) => {
+            const qStatus = reqItem.quote?.status ?? quoteStatus;
+            return (
+              <div key={reqItem.id} className="card-sacred space-y-4 p-6">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="text-xs font-bold text-[#C9A24B]">
+                    Ref: {reqItem.ref} {reqItem.quote ? `· Quote: ${reqItem.quote.quoteNumber}` : ""}
+                  </span>
+                  <span className="rounded-full bg-[#FBF7F0] px-3 py-1 text-xs font-bold uppercase text-[#6E1423]">
+                    {reqItem.quote ? qStatus.replace("_", " ") : reqItem.status}
+                  </span>
+                </div>
+                <h2 className="font-serif text-2xl font-semibold">
+                  {reqItem.quote?.title || `${reqItem.days}D Custom Yatra: ${reqItem.temples}`}
+                </h2>
+                <p className="text-sm text-[#6B645C]">
+                  {reqItem.quote?.summary || `${reqItem.stay} · ${reqItem.meals} · ${reqItem.care} (Est: ${reqItem.estimate})`}
+                </p>
+                {reqItem.quote && (
+                  <p className="font-serif text-2xl font-bold text-[#6E1423]">
+                    Total Quote: {formatINR(reqItem.quote.totalAmount)} ({formatINR(reqItem.quote.perPersonPrice)} / person)
+                  </p>
+                )}
+                {reqItem.quote && qStatus === "sent" && (
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await customerRespondToQuotation("qt-1", reqItem.id, "accepted");
+                        setQuoteStatus("accepted");
+                        if (isDemoMode()) {
+                          writeDemoState((prev) => ({
+                            ...prev,
+                            customRequests: prev.customRequests.map((x) =>
+                              x.id === reqItem.id && x.quote
+                                ? { ...x, status: "accepted", quote: { ...x.quote, status: "accepted" } }
+                                : x
+                            ),
+                          }));
+                        }
+                        toast.success("Quotation accepted! You can now pay advance to confirm.");
+                      }}
+                      className="min-h-[44px] rounded-full bg-[#1E6B43] px-6 text-xs font-semibold text-white"
+                    >
+                      Accept Quotation
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await customerRespondToQuotation("qt-1", reqItem.id, "revision_requested", "Please check direct Pune flight timing.");
+                        setQuoteStatus("revision_requested");
+                        if (isDemoMode()) {
+                          writeDemoState((prev) => ({
+                            ...prev,
+                            customRequests: prev.customRequests.map((x) =>
+                              x.id === reqItem.id && x.quote
+                                ? { ...x, status: "changes_requested", quote: { ...x.quote, status: "revision_requested" } }
+                                : x
+                            ),
+                          }));
+                        }
+                        toast.info("Revision request sent to Pravin's team.");
+                      }}
+                      className="min-h-[44px] rounded-full border border-[#6E1423] px-6 text-xs font-semibold text-[#6E1423]"
+                    >
+                      Request Changes
+                    </button>
+                  </div>
+                )}
+                {qStatus === "accepted" && (
+                  <Link
+                    href={`/book/kashi-ayodhya-prayagraj?quote=${reqItem.quote?.quoteNumber || "DW-QT-4821"}`}
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-[#E8731A] px-6 text-xs font-semibold text-white"
+                  >
+                    Proceed to Pay Advance &amp; Confirm Booking →
+                  </Link>
+                )}
               </div>
-            )}
-            {quoteStatus === "accepted" && (
-              <Link
-                href="/book/kashi-ayodhya-prayagraj?quote=DW-QT-4821"
-                className="inline-flex min-h-[44px] items-center rounded-full bg-[#E8731A] px-6 text-xs font-semibold text-white"
-              >
-                Proceed to Pay Advance &amp; Confirm Booking →
-              </Link>
-            )}
-          </div>
+            );
+          })}
         </div>
       )}
 
@@ -268,7 +360,14 @@ export function CustomerPortalClient({
               onSubmit={async (e) => {
                 e.preventDefault();
                 await customerSaveTraveller(newTraveller);
-                setTravellers((prev) => [...prev, { ...newTraveller, id: `tr-${Date.now()}` }]);
+                const added = { ...newTraveller, id: `tr-${Date.now()}` };
+                setTravellers((prev) => [...prev, added]);
+                if (isDemoMode()) {
+                  writeDemoState((prev) => ({
+                    ...prev,
+                    travellers: [...prev.travellers, added],
+                  }));
+                }
                 setNewTraveller({ fullName: "", age: 65, gender: "Male", relation: "Parent", idType: "Aadhaar", idNumber: "", medicalNotes: "", wheelchairNeeded: false });
                 toast.success("Family member saved for faster yatra booking.");
               }}
@@ -328,6 +427,11 @@ export function CustomerPortalClient({
                   <div>
                     <p className="font-serif text-xl font-semibold">{tr.fullName} ({tr.age} yrs)</p>
                     <p className="text-xs text-[#6B645C]">{tr.relation} · {tr.medicalNotes || "No medical notes"}</p>
+                    {tr.docFileName && (
+                      <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                        ID Uploaded: {tr.docFileName}
+                      </p>
+                    )}
                   </div>
                   <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[#6E1423] px-4 text-xs font-semibold text-[#6E1423]">
                     <Upload className="h-3.5 w-3.5" />

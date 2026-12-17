@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { submitCustomYatraRequest } from "@/app/actions/custom-yatra";
 import { buildWhatsAppUrl, formatINR } from "@/lib/utils";
+import { isDemoMode } from "@/lib/demo/config";
+import { writeDemoState } from "@/lib/demo/store";
 import type { CircuitData } from "@/types/yatra";
 
 const STORAGE_KEY = "darshan_wala_build_yatra_v1";
@@ -229,6 +231,50 @@ export function BuildMyYatraClient({ circuits }: { circuits: CircuitData[] }) {
     if (!res.ok) {
       setError(res.error);
       return;
+    }
+    if (isDemoMode()) {
+      const templesLabel =
+        [...selectedCircuits, ...selectedTemples].join(", ") || "Custom Pilgrimage";
+      writeDemoState(
+        (prev) => ({
+          ...prev,
+          customRequests: [
+            {
+              id: `cr-${Date.now()}`,
+              ref: res.referenceNumber,
+              customer: contactName,
+              phone: contactPhone,
+              temples: templesLabel,
+              days: durationDays,
+              travellers: `${adultsCount} Adults, ${seniorsCount} Seniors, ${childrenCount} Kids`,
+              stay: stayTier,
+              meals: mealPreference,
+              care: specialCare.join(", ") || "Standard Care",
+              estimate: `${formatINR(estimate.minPerPerson)} – ${formatINR(estimate.maxPerPerson)} / person`,
+              status: "submitted",
+            },
+            ...prev.customRequests,
+          ],
+          leads: [
+            {
+              id: `l-${Date.now()}`,
+              name: contactName,
+              phone: contactPhone,
+              email: contactEmail || undefined,
+              city: departureCity,
+              yatra: `Custom (${durationDays}D): ${templesLabel}`,
+              travellers: estimate.totalTravellers,
+              source: "build_my_yatra",
+              status: "new",
+              staff: "Pravin",
+              createdAt: new Date().toISOString().slice(0, 10),
+            },
+            ...prev.leads,
+          ],
+        }),
+        "New Custom Yatra Request",
+        `${contactName} submitted ${res.referenceNumber}`
+      );
     }
     localStorage.removeItem(STORAGE_KEY);
     setReferenceNumber(res.referenceNumber);

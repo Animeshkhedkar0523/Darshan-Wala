@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -14,20 +14,43 @@ import {
 } from "lucide-react";
 import { buildWhatsAppUrl, formatINR } from "@/lib/utils";
 import { useEnquiry } from "@/components/layout/EnquiryModal";
+import { isDemoMode } from "@/lib/demo/config";
+import { readDemoState } from "@/lib/demo/store";
 import type { YatraPackage, DepartureData } from "@/types/yatra";
 
 export function YatraBookingSidebar({
-  pkg,
-  departures,
+  pkg: initialPkg,
+  departures: initialDepartures,
 }: {
   pkg: YatraPackage;
   departures: DepartureData[];
 }) {
   const { openEnquiry } = useEnquiry();
+  const [pkg, setPkg] = useState(initialPkg);
+  const [seatDeltas, setSeatDeltas] = useState<Record<string, number>>({});
   const [tierIdx, setTierIdx] = useState(0);
   const [sharing, setSharing] = useState<"twin" | "triple" | "quad">("twin");
-  const [selectedDepId, setSelectedDepId] = useState(departures[0]?.id || "custom");
+  const [selectedDepId, setSelectedDepId] = useState(initialDepartures[0]?.id || "custom");
   const [travellers, setTravellers] = useState(2);
+
+  useEffect(() => {
+    setPkg(initialPkg);
+    if (!isDemoMode()) return;
+    const sync = () => {
+      const st = readDemoState();
+      const ov = st.packageOverrides?.[initialPkg.code];
+      setPkg(ov ? { ...initialPkg, ...ov } : initialPkg);
+      setSeatDeltas(st.departureSeatDeltas || {});
+    };
+    sync();
+    window.addEventListener("dw:demo-updated", sync);
+    return () => window.removeEventListener("dw:demo-updated", sync);
+  }, [initialPkg]);
+
+  const departures = initialDepartures.map((d) => ({
+    ...d,
+    bookedSeats: Math.min(d.totalSeats, d.bookedSeats + (seatDeltas[d.id] || 0)),
+  }));
 
   const tier = pkg.tiers[tierIdx] ?? pkg.tiers[0];
   const perPersonPrice =

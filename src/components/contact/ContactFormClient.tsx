@@ -7,6 +7,8 @@ import { z } from "zod";
 import { CheckCircle2, MessageCircle, Send } from "lucide-react";
 import { submitEnquiryLead } from "@/app/actions/leads";
 import { buildWhatsAppUrl } from "@/lib/utils";
+import { isDemoMode } from "@/lib/demo/config";
+import { writeDemoState } from "@/lib/demo/store";
 
 const ContactSchema = z.object({
   name: z.string().trim().min(2, "Please enter your name"),
@@ -49,6 +51,33 @@ export function ContactFormClient() {
     if (!res.ok) {
       setErr(res.error);
       return;
+    }
+    if (isDemoMode()) {
+      writeDemoState(
+        (prev) => ({
+          ...prev,
+          leads: [
+            {
+              id: `l-${Date.now()}`,
+              name: values.name,
+              phone: values.phone,
+              email: values.email || undefined,
+              city: values.departureCity,
+              yatra: values.yatraInterest,
+              travellers: values.travellersCount,
+              preferredMonth: values.preferredMonth,
+              message: values.message,
+              source: "website_form",
+              status: "new",
+              staff: "Pravin",
+              createdAt: new Date().toISOString().slice(0, 10),
+            },
+            ...prev.leads,
+          ],
+        }),
+        "New Contact Enquiry",
+        `${values.name} sent a message about ${values.yatraInterest}`
+      );
     }
     setDone(values);
   };

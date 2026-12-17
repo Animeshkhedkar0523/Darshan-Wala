@@ -1,16 +1,39 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, MapPin, Users, Bell, Sparkles } from "lucide-react";
 import { formatINR } from "@/lib/utils";
 import { useEnquiry } from "@/components/layout/EnquiryModal";
+import { isDemoMode } from "@/lib/demo/config";
+import { readDemoState } from "@/lib/demo/store";
 import type { DepartureData } from "@/types/yatra";
 
-export function DeparturesClient({ departures }: { departures: DepartureData[] }) {
+export function DeparturesClient({ departures: initialDepartures }: { departures: DepartureData[] }) {
   const { openEnquiry } = useEnquiry();
   const [selectedMonth, setSelectedMonth] = useState("ALL");
   const [selectedCity, setSelectedCity] = useState("ALL");
+  const [seatDeltas, setSeatDeltas] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    const sync = () => setSeatDeltas(readDemoState().departureSeatDeltas || {});
+    sync();
+    window.addEventListener("dw:demo-updated", sync);
+    return () => window.removeEventListener("dw:demo-updated", sync);
+  }, []);
+
+  const departures = useMemo(
+    () =>
+      initialDepartures.map((d) => {
+        const extra = seatDeltas[d.id] || 0;
+        const booked = Math.min(d.totalSeats, d.bookedSeats + extra);
+        const status: DepartureData["status"] =
+          booked >= d.totalSeats ? "FULL" : booked >= d.totalSeats - 6 ? "FILLING_FAST" : "OPEN";
+        return { ...d, bookedSeats: booked, status };
+      }),
+    [initialDepartures, seatDeltas]
+  );
 
   const months = useMemo(() => {
     const set = new Set<string>();

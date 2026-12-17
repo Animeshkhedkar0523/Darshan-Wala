@@ -2,11 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { UserPlus, CheckCircle2 } from "lucide-react";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
 import { createClient } from "@/lib/supabase/client";
+import { isDemoMode } from "@/lib/demo/config";
+import { demoRegisterCustomerAction } from "@/app/actions/demo-auth";
+import { DEMO_USERS_KEY } from "@/lib/demo/store";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -19,8 +24,48 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
+
+    if (isDemoMode()) {
+      try {
+        const raw = window.localStorage.getItem(DEMO_USERS_KEY);
+        const list: { email: string; password: string; fullName: string; phone: string }[] = raw
+          ? JSON.parse(raw)
+          : [];
+        const updated = [
+          ...list.filter((u) => u.email.toLowerCase() !== email.trim().toLowerCase()),
+          {
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+            email: email.trim(),
+            password,
+          },
+        ];
+        window.localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage quota
+      }
+
+      const res = await demoRegisterCustomerAction({
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+      });
+      if (res.ok) {
+        router.push(res.redirectTo);
+        router.refresh();
+        return;
+      }
+      setLoading(false);
+      return;
+    }
+
     try {
       const supabase = createClient();
+      if (!supabase) {
+        setError("Supabase Auth is not configured.");
+        setLoading(false);
+        return;
+      }
       const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: signUpErr } = await supabase.auth.signUp({
         email: email.trim(),
@@ -37,7 +82,7 @@ export default function RegisterPage() {
       }
       setSuccess(true);
     } catch {
-      setError("Supabase Auth is not configured in .env yet.");
+      setError("Could not register right now.");
     } finally {
       setLoading(false);
     }

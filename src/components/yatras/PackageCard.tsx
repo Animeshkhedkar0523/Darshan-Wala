@@ -1,19 +1,34 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MessageCircle, CalendarDays, MapPin, ShieldCheck, Star } from "lucide-react";
 import { buildWhatsAppUrl, formatINR } from "@/lib/utils";
+import { isDemoMode } from "@/lib/demo/config";
+import { readDemoState } from "@/lib/demo/store";
 import type { YatraPackage } from "@/types/yatra";
 
 export function PackageCard({
-  pkg,
+  pkg: initialPkg,
   layout = "grid",
 }: {
   pkg: YatraPackage;
   layout?: "grid" | "list";
 }) {
+  const [pkg, setPkg] = useState(initialPkg);
+
+  useEffect(() => {
+    setPkg(initialPkg);
+    if (!isDemoMode()) return;
+    const sync = () => {
+      const ov = readDemoState().packageOverrides?.[initialPkg.code];
+      setPkg(ov ? { ...initialPkg, ...ov } : initialPkg);
+    };
+    sync();
+    window.addEventListener("dw:demo-updated", sync);
+    return () => window.removeEventListener("dw:demo-updated", sync);
+  }, [initialPkg]);
   const waHref = buildWhatsAppUrl(
     `Namaste Pravinji, please share details & dates for "${pkg.title}" (${pkg.code}).`
   );

@@ -13,10 +13,19 @@ const styles = StyleSheet.create({
 });
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ ref: string }> }
 ) {
   const { ref } = await params;
+  const { searchParams } = new URL(req.url);
+  const yatraTitle = searchParams.get("title") || "Pilgrimage Package & Guided Yatra Seva";
+  const customerName = searchParams.get("customer") || "Valued Pilgrim Family";
+  const totalInr = Number(searchParams.get("total")) || 9998;
+  const paidInr = Number(searchParams.get("paid")) || 3000;
+  const gstInr = Math.round(totalInr * 0.05);
+  const baseInr = Math.max(0, totalInr - gstInr);
+  const balanceInr = Math.max(0, totalInr - paidInr);
+
   const doc = (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -28,6 +37,7 @@ export async function GET(
         </View>
 
         <Text>Booking Reference: {ref}</Text>
+        <Text>Pilgrim Name: {customerName}</Text>
         <Text>Issued Date: {new Date().toLocaleDateString("en-IN")}</Text>
         <Text>SAC Code: 998552 (Tour Operator Services)</Text>
 
@@ -37,18 +47,18 @@ export async function GET(
             <Text style={{ fontWeight: "bold" }}>Amount (INR)</Text>
           </View>
           <View style={styles.row}>
-            <Text>Pilgrimage Package &amp; Guided Yatra Seva</Text>
-            <Text>₹9,522</Text>
+            <Text>{yatraTitle}</Text>
+            <Text>₹{baseInr.toLocaleString("en-IN")}</Text>
           </View>
           <View style={styles.row}>
             <Text>GST (5%)</Text>
-            <Text>₹476</Text>
+            <Text>₹{gstInr.toLocaleString("en-IN")}</Text>
           </View>
         </View>
 
         <View style={styles.totalBox}>
           <Text style={{ fontSize: 12, fontWeight: "bold", color: "#6E1423" }}>
-            Invoice Total: ₹9,998 (Advance Paid: ₹3,000 | Balance: ₹6,998)
+            Invoice Total: ₹{totalInr.toLocaleString("en-IN")} (Paid: ₹{paidInr.toLocaleString("en-IN")} | Balance: ₹{balanceInr.toLocaleString("en-IN")})
           </Text>
         </View>
 

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Clock, ShieldCheck, CheckCircle2, CreditCard, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { buildWhatsAppUrl, formatINR } from "@/lib/utils";
+import { isDemoMode } from "@/lib/demo/config";
+import { writeDemoState } from "@/lib/demo/store";
 import type { YatraPackage } from "@/types/yatra";
 
 export function BookingCheckoutClient({
@@ -110,8 +112,48 @@ export function BookingCheckoutClient({
         }
       }
 
-      // Test mode demo completion
-      toast.success(`Test Payment Captured for ${data.bookingRef}`);
+      // Demo / Test mode payment completion
+      if (isDemoMode()) {
+        writeDemoState(
+          (prev) => ({
+            ...prev,
+            bookings: [
+              {
+                id: `b-${Date.now()}`,
+                ref: data.bookingRef,
+                customer: customerName,
+                phone: customerPhone,
+                packageSlug: pkg.slug,
+                yatra: pkg.title,
+                tier: tierName,
+                travellers: count,
+                total: totalAmount,
+                paid: payableNow,
+                status: paymentMode === "full" ? "CONFIRMED" : "ADVANCE_PAID",
+                staff: "Pravin",
+                date: new Date().toISOString().slice(0, 10),
+                departureId,
+              },
+              ...prev.bookings,
+            ],
+            departureSeatDeltas:
+              departureId && departureId !== "custom"
+                ? {
+                    ...prev.departureSeatDeltas,
+                    [departureId]: (prev.departureSeatDeltas?.[departureId] || 0) + count,
+                  }
+                : prev.departureSeatDeltas,
+          }),
+          "New Demo Booking Confirmed",
+          `${customerName} booked ${pkg.title} (${data.bookingRef})`
+        );
+      }
+
+      toast.success(
+        isDemoMode()
+          ? `Demo payment captured (no money charged) for ${data.bookingRef}`
+          : `Test Payment Captured for ${data.bookingRef}`
+      );
       setConfirmedRef(data.bookingRef);
     } catch {
       toast.error("Payment error. Please try again or call +91 98906 71071.");
@@ -137,12 +179,20 @@ export function BookingCheckoutClient({
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <a
-              href={`/api/invoices/${confirmedRef}`}
+              href={`/api/invoices/${confirmedRef}?title=${encodeURIComponent(pkg.title)}&total=${totalAmount}&paid=${payableNow}&customer=${encodeURIComponent(customerName)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[46px] items-center rounded-full bg-[#6E1423] px-6 text-xs font-semibold text-white"
             >
               Download GST Invoice PDF
+            </a>
+            <a
+              href={`/api/itinerary-pdf/${pkg.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[46px] items-center rounded-full border border-[#6E1423] px-6 text-xs font-semibold text-[#6E1423]"
+            >
+              Download Itinerary PDF
             </a>
             <a
               href={buildWhatsAppUrl(`Namaste Pravinji, I just completed booking ${confirmedRef} for ${pkg.title}!`)}
@@ -309,6 +359,13 @@ export function BookingCheckoutClient({
             </button>
           </div>
 
+          {isDemoMode() && (
+            <div className="rounded-xl border border-[#C9A24B] bg-[#FBF7F0] px-4 py-3 text-xs font-semibold text-[#6E1423]">
+              Demo payment – no money charged. Clicking Pay below simulates instant confirmation and
+              generates a downloadable PDF invoice.
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting}
@@ -316,7 +373,11 @@ export function BookingCheckoutClient({
           >
             <CreditCard className="h-4 w-4" />
             <span>
-              {submitting ? "Preparing Secure Checkout..." : `Pay ${formatINR(payableNow)} via Razorpay`}
+              {submitting
+                ? "Preparing Secure Checkout..."
+                : isDemoMode()
+                  ? `Confirm Demo Payment (${formatINR(payableNow)})`
+                  : `Pay ${formatINR(payableNow)} via Razorpay`}
             </span>
           </button>
         </form>

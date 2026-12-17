@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search, Sparkles } from "lucide-react";
+import { isDemoMode } from "@/lib/demo/config";
+import { readDemoState } from "@/lib/demo/store";
 import type { HeroSlideData } from "@/types/yatra";
 
 interface HeroSlideshowProps {
@@ -35,24 +37,41 @@ export function HeroSlideshow({
   variant = "inner",
   showSearchBar = false,
 }: HeroSlideshowProps) {
+  const [slidesList, setSlidesList] = useState(slides);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
+  useEffect(() => {
+    setSlidesList(slides);
+    if (!isDemoMode()) return;
+    const syncSlides = () => {
+      const overrides = readDemoState().heroSlides;
+      if (overrides && Object.keys(overrides).length > 0) {
+        setSlidesList(slides.map((s) => overrides[s.id] ?? s));
+      } else {
+        setSlidesList(slides);
+      }
+    };
+    syncSlides();
+    window.addEventListener("dw:demo-updated", syncSlides);
+    return () => window.removeEventListener("dw:demo-updated", syncSlides);
+  }, [slides]);
+
   const nextSlide = useCallback(() => {
-    setActiveIndex((prev) => (prev + 1) % slides.length);
-  }, [slides.length]);
+    setActiveIndex((prev) => (prev + 1) % slidesList.length);
+  }, [slidesList.length]);
 
   const prevSlide = useCallback(() => {
-    setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length);
-  }, [slides.length]);
+    setActiveIndex((prev) => (prev - 1 + slidesList.length) % slidesList.length);
+  }, [slidesList.length]);
 
   // Auto-advance every 3 seconds
   useEffect(() => {
-    if (isPaused || slides.length <= 1) return;
+    if (isPaused || slidesList.length <= 1) return;
     const timer = setInterval(nextSlide, 3000);
     return () => clearInterval(timer);
-  }, [isPaused, nextSlide, slides.length]);
+  }, [isPaused, nextSlide, slidesList.length]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowRight") nextSlide();
@@ -73,7 +92,7 @@ export function HeroSlideshow({
     touchStartX.current = null;
   };
 
-  const current = slides[activeIndex] ?? slides[0];
+  const current = slidesList[activeIndex] ?? slidesList[0];
   if (!current) return null;
 
   const heightClasses =
@@ -97,7 +116,7 @@ export function HeroSlideshow({
     >
       <div className={`relative w-full overflow-hidden bg-[#1E1B18] ${heightClasses}`}>
         {/* Crossfade Slides + Ken Burns Zoom */}
-        {slides.map((slide, idx) => {
+        {slidesList.map((slide, idx) => {
           const isActive = idx === activeIndex;
           return (
             <div
@@ -171,9 +190,9 @@ export function HeroSlideshow({
             </AnimatePresence>
 
             {/* 3-Second Progress Bar Indicators */}
-            {slides.length > 1 && (
+            {slidesList.length > 1 && (
               <div className="mt-5 flex items-center gap-2" role="tablist" aria-label="Slide controls">
-                {slides.map((s, idx) => {
+                {slidesList.map((s, idx) => {
                   const isActive = idx === activeIndex;
                   return (
                     <button
@@ -204,7 +223,7 @@ export function HeroSlideshow({
         </div>
 
         {/* Desktop Prev / Next Arrows */}
-        {slides.length > 1 && (
+        {slidesList.length > 1 && (
           <>
             <button
               type="button"

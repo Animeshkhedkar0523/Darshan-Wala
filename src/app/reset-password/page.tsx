@@ -18,6 +18,10 @@ export default function ResetPasswordPage() {
     setError(null);
     try {
       const supabase = createClient();
+      if (!supabase) {
+        router.push("/login");
+        return;
+      }
       const { error: err } = await supabase.auth.updateUser({ password });
       if (err) {
         setError(err.message);

@@ -6,20 +6,34 @@ Built with **Next.js 15 (App Router) + TypeScript**, **Tailwind CSS v4**, **Fram
 
 ---
 
-## 1. Local Setup
+## 1. Local Demo Mode (Zero External Services)
+
+Run the entire website and all 3 role portals locally with zero database or API keys:
 
 ```bash
 npm install
-cp .env.example .env
+# Run in Demo Mode
+$env:NEXT_PUBLIC_DEMO_MODE="true"; npm run dev
 ```
 
-Fill in `.env` with your Supabase, Razorpay (test mode), and Resend credentials, then run:
+Open [http://localhost:3000](http://localhost:3000). All enquiries, Build My Yatra requests, Admin hero/package edits, quotations, and simulated bookings persist in `localStorage` and can be reset anytime under **Admin → Settings → Reset Demo Data**.
 
-```bash
-npm run dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000).
+## 2. Going Live (Connecting Supabase, Razorpay & Resend Later)
+
+When moving from client demo to production:
+
+1. Set `NEXT_PUBLIC_DEMO_MODE=false` in Vercel Environment Variables (and local `.env`).
+2. Create a Supabase project in **Mumbai (`ap-south-1`)** at [supabase.com](https://supabase.com) and add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and your DB password.
+3. Link the project & push migrations:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <YOUR_PROJECT_REF>
+   npx supabase db push
+   ```
+4. Run the complete seed SQL (`supabase/seed.sql`) in the Supabase SQL Editor, then run `npm run seed:media`, `npm run seed:users`, and `npm run verify:rls`.
+5. Add **Razorpay** keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_WEBHOOK_SECRET`), **Resend** (`RESEND_API_KEY`), and connect your custom domain (`darshanwala.com`).
 
 ---
 

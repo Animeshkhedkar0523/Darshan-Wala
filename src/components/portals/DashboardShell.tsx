@@ -16,6 +16,9 @@ import {
 import { toast } from "sonner";
 import { TempleShikharLogo } from "@/components/ornaments/SacredOrnaments";
 import { createClient } from "@/lib/supabase/client";
+import { isDemoMode } from "@/lib/demo/config";
+import { demoSignOutAction } from "@/app/actions/demo-auth";
+import { DEMO_CHANNEL_NAME, DEMO_STORE_KEY } from "@/lib/demo/store";
 
 export interface NavItem {
   label: string;
@@ -43,10 +46,46 @@ export function DashboardShell({
   const [searchQuery, setSearchQuery] = useState("");
   const [unreadCount, setUnreadCount] = useState(2);
 
-  // Subscribe to Supabase Realtime notifications & leads when configured
+  // Subscribe to Demo BroadcastChannel/Storage OR Supabase Realtime
   useEffect(() => {
+    if (isDemoMode()) {
+      let bc: BroadcastChannel | null = null;
+      try {
+        bc = new BroadcastChannel(DEMO_CHANNEL_NAME);
+        bc.onmessage = (ev) => {
+          if (roleLabel !== "Pilgrim Account" && ev.data?.title) {
+            setUnreadCount((c) => c + 1);
+            toast.success(ev.data.title, { description: ev.data.body });
+          }
+        };
+      } catch {
+        // BroadcastChannel unsupported
+      }
+
+      const onStorage = (ev: StorageEvent) => {
+        if (ev.key === DEMO_STORE_KEY && ev.newValue && roleLabel !== "Pilgrim Account") {
+          try {
+            const parsed = JSON.parse(ev.newValue);
+            if (parsed?.lastEvent?.title) {
+              setUnreadCount((c) => c + 1);
+              toast.success(parsed.lastEvent.title, { description: parsed.lastEvent.body });
+            }
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      window.addEventListener("storage", onStorage);
+      return () => {
+        bc?.close();
+        window.removeEventListener("storage", onStorage);
+      };
+    }
+
     try {
       const supabase = createClient();
+      if (!supabase) return;
       const channel = supabase
         .channel("portal-realtime")
         .on(
@@ -79,11 +118,15 @@ export function DashboardShell({
   }, [roleLabel]);
 
   const handleSignOut = async () => {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore
+    if (isDemoMode()) {
+      await demoSignOutAction();
+    } else {
+      try {
+        const supabase = createClient();
+        await supabase?.auth.signOut();
+      } catch {
+        // Ignore
+      }
     }
     router.push("/login");
     router.refresh();
@@ -206,6 +249,11 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-3">
+            {isDemoMode() && (
+              <span className="hidden rounded-full border border-[#C9A24B]/60 bg-[#FBF7F0] px-3 py-1 text-[11px] font-semibold text-[#6E1423] sm:inline-flex">
+                Demo Preview
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {

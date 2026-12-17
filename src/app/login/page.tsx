@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { LogIn, ShieldCheck } from "lucide-react";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
 import { createClient } from "@/lib/supabase/client";
+import { isDemoMode } from "@/lib/demo/config";
+import { demoQuickLoginAction, demoSignInAction } from "@/app/actions/demo-auth";
+import { DEMO_USERS_KEY } from "@/lib/demo/store";
 
 function LoginFormInner() {
   const router = useRouter();
@@ -21,13 +24,64 @@ function LoginFormInner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
 
+  const demoMode = isDemoMode();
+
+  const handleQuickDemoLogin = async (role: "admin" | "staff" | "customer") => {
+    setError(null);
+    setLoading(true);
+    const res = await demoQuickLoginAction(role);
+    if (!res.ok) {
+      setError(res.error);
+      setLoading(false);
+      return;
+    }
+    const target =
+      nextPath && nextPath.startsWith("/") && (role === "admin" || !nextPath.startsWith("/admin"))
+        ? nextPath
+        : res.redirectTo;
+    router.push(target);
+    router.refresh();
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
+    if (demoMode) {
+      let localUsers: { email: string; password: string; fullName: string; phone: string }[] = [];
+      try {
+        const raw = window.localStorage.getItem(DEMO_USERS_KEY);
+        if (raw) localUsers = JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+
+      const res = await demoSignInAction({
+        email: email.trim(),
+        password,
+        localUsers,
+      });
+
+      if (!res.ok) {
+        setError(res.error);
+        setLoading(false);
+        return;
+      }
+
+      const target = nextPath && nextPath.startsWith("/") ? nextPath : res.redirectTo;
+      router.push(target);
+      router.refresh();
+      return;
+    }
+
     try {
       const supabase = createClient();
+      if (!supabase) {
+        setError("Supabase is not configured.");
+        setLoading(false);
+        return;
+      }
       const { data, error: signInErr } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -64,9 +118,7 @@ function LoginFormInner() {
       }
       router.refresh();
     } catch {
-      setError(
-        "Supabase Auth is not connected yet in .env. Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to enable live login."
-      );
+      setError("Unable to connect to authentication service.");
       setLoading(false);
     }
   };
@@ -121,27 +173,34 @@ function LoginFormInner() {
         <span>{loading ? "Signing In..." : "Sign In to Portal"}</span>
       </button>
 
-      {/* Demo Quick-Fill Helper Pills */}
+      {/* One-Click Demo Login Buttons */}
       <div className="rounded-xl border border-[#EDE6DB] bg-[#FBF7F0] p-3.5">
         <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E1423]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#C9A24B]" /> Demo Role Quick-Fill
+          <ShieldCheck className="h-3.5 w-3.5 text-[#C9A24B]" />{" "}
+          {demoMode ? "One-Click Demo Access" : "Demo Role Quick-Fill"}
         </p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid gap-2">
           {[
-            { label: "Customer", e: "customer@darshanwala.com", p: "Customer@123" },
-            { label: "Staff", e: "staff@darshanwala.com", p: "Staff@123" },
-            { label: "Admin", e: "admin@darshanwala.com", p: "Admin@123" },
+            { role: "admin" as const, label: "Demo: Login as Admin", e: "admin@darshanwala.com", p: "Admin@123" },
+            { role: "staff" as const, label: "Demo: Login as Staff", e: "staff@darshanwala.com", p: "Staff@123" },
+            { role: "customer" as const, label: "Demo: Login as Customer", e: "customer@darshanwala.com", p: "Customer@123" },
           ].map((d) => (
             <button
-              key={d.label}
+              key={d.role}
               type="button"
+              disabled={loading}
               onClick={() => {
-                setEmail(d.e);
-                setPassword(d.p);
+                if (demoMode) {
+                  handleQuickDemoLogin(d.role);
+                } else {
+                  setEmail(d.e);
+                  setPassword(d.p);
+                }
               }}
-              className="min-h-[34px] rounded-lg border border-[#EDE6DB] bg-white px-2 text-xs font-semibold text-[#1E1B18] transition hover:border-[#C9A24B]"
+              className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-[#EDE6DB] bg-white px-3.5 text-xs font-semibold text-[#1E1B18] transition hover:border-[#C9A24B] hover:text-[#6E1423]"
             >
-              {d.label}
+              <span>{d.label}</span>
+              <span className="text-[11px] font-normal text-[#6B645C]">{d.e}</span>
             </button>
           ))}
         </div>

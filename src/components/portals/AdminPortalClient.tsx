@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
   Compass,
@@ -44,6 +44,15 @@ import {
   portalUpdateLeadStatus,
 } from "@/app/actions/portal";
 import { createClient } from "@/lib/supabase/client";
+import { isDemoMode } from "@/lib/demo/config";
+import {
+  readDemoState,
+  resetDemoState,
+  writeDemoState,
+  type DemoBooking,
+  type DemoCustomRequest,
+  type DemoLead,
+} from "@/lib/demo/store";
 import type { YatraPackage, DepartureData, ReviewData, FaqData, HeroSlideData } from "@/types/yatra";
 
 const REVENUE_DATA = [
@@ -136,9 +145,13 @@ export function AdminPortalClient({
   const [editingSlide, setEditingSlide] = useState<HeroSlideData | null>(homeSlides[0] ?? null);
   const [pkgSearch, setPkgSearch] = useState("");
   const [editingPkg, setEditingPkg] = useState<YatraPackage | null>(null);
-  const [leads, setLeads] = useState(DEMO_LEADS);
-  const [bookings, setBookings] = useState(DEMO_BOOKINGS);
-  const [customReqs, setCustomReqs] = useState(DEMO_CUSTOM_REQUESTS);
+  const [leads, setLeads] = useState<DemoLead[]>(
+    DEMO_LEADS.map((l) => ({ ...l, createdAt: "2026-12-17" }))
+  );
+  const [bookings, setBookings] = useState<DemoBooking[]>(
+    DEMO_BOOKINGS.map((b) => ({ ...b, packageSlug: "ashtavinayak-darshan-ex-pune", tier: "Standard" }))
+  );
+  const [customReqs, setCustomReqs] = useState<DemoCustomRequest[]>(DEMO_CUSTOM_REQUESTS);
   const [staffList, setStaffList] = useState([
     { id: "st-1", name: "Milind Kulkarni", email: "staff@darshanwala.com", phone: "+91 98220 44556", active: true, leadsCount: 14, bookingsCount: 9 },
     { id: "st-2", name: "Snehal Joshi", email: "snehal@darshanwala.com", phone: "+91 98230 55667", active: true, leadsCount: 11, bookingsCount: 7 },
@@ -157,6 +170,27 @@ export function AdminPortalClient({
 
   // Media alt-text upload state
   const [uploadAltText, setUploadAltText] = useState("");
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    const syncFromDemo = () => {
+      const st = readDemoState();
+      setLeads(st.leads);
+      setBookings(st.bookings);
+      setCustomReqs(st.customRequests);
+      if (st.packageOverrides && Object.keys(st.packageOverrides).length > 0) {
+        setPkgList(packages.map((p) => (st.packageOverrides[p.code] ? { ...p, ...st.packageOverrides[p.code] } : p)));
+      }
+      if (st.heroSlides && Object.keys(st.heroSlides).length > 0) {
+        const merged = homeSlides.map((s) => st.heroSlides[s.id] ?? s);
+        setSlidesList(merged);
+        setEditingSlide((curr) => (curr ? st.heroSlides[curr.id] ?? curr : merged[0] ?? null));
+      }
+    };
+    syncFromDemo();
+    window.addEventListener("dw:demo-updated", syncFromDemo);
+    return () => window.removeEventListener("dw:demo-updated", syncFromDemo);
+  }, [packages, homeSlides]);
 
   const navItems = [
     { label: "Dashboard", href: "/admin", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -200,6 +234,15 @@ export function AdminPortalClient({
     });
     if (res.ok) {
       setPkgList((prev) => prev.map((p) => (p.code === editingPkg.code ? editingPkg : p)));
+      if (isDemoMode()) {
+        writeDemoState((prev) => ({
+          ...prev,
+          packageOverrides: {
+            ...prev.packageOverrides,
+            [editingPkg.code]: editingPkg,
+          },
+        }));
+      }
       toast.success(`Saved "${editingPkg.title}" and revalidated public catalog.`);
       setEditingPkg(null);
     } else {
@@ -216,6 +259,7 @@ export function AdminPortalClient({
     }
     try {
       const supabase = createClient();
+      if (!supabase) throw new Error("Demo mode");
       const filePath = `packages/${editingPkg.slug}/${Date.now()}-${file.name}`;
       const { error } = await supabase.storage.from("public-media").upload(filePath, file);
       if (error) throw error;
@@ -223,7 +267,7 @@ export function AdminPortalClient({
       setEditingPkg({ ...editingPkg, coverImage: data.publicUrl });
       toast.success("Uploaded to Supabase public-media bucket!");
     } catch {
-      toast.info("Storage preview updated (connect Supabase Storage bucket for cloud upload).");
+      toast.info("Storage preview updated locally in Demo Mode.");
     }
   };
 
@@ -579,6 +623,12 @@ export function AdminPortalClient({
                           onChange={async (e) => {
                             const next = e.target.value;
                             setLeads((prev) => prev.map((x) => (x.id === l.id ? { ...x, status: next } : x)));
+                            if (isDemoMode()) {
+                              writeDemoState((prev) => ({
+                                ...prev,
+                                leads: prev.leads.map((x) => (x.id === l.id ? { ...x, status: next } : x)),
+                              }));
+                            }
                             await portalUpdateLeadStatus(l.id, next);
                             toast.success(`Moved ${l.name} to ${next}`);
                           }}
@@ -734,10 +784,46 @@ export function AdminPortalClient({
                       perPersonPrice: Math.round(quoteTotal / 2),
                       items: [{ label: "Complete Yatra Package", quantity: 2, unitPrice: Math.round(quoteTotal / 2) }],
                     });
-                    if (res.ok) {
+                      if (res.ok) {
                       setCustomReqs((prev) =>
-                        prev.map((x) => (x.id === quoteModalReqId ? { ...x, status: "quoted" } : x))
+                        prev.map((x) =>
+                          x.id === quoteModalReqId
+                            ? {
+                                ...x,
+                                status: "quoted",
+                                quote: {
+                                  quoteNumber: res.quoteNumber || "DW-QT-NEW",
+                                  title: quoteTitle,
+                                  summary: "Includes 4-star hotels, private AC cab, pure-veg meals & Sugam darshan.",
+                                  totalAmount: quoteTotal,
+                                  perPersonPrice: Math.round(quoteTotal / 2),
+                                  status: "sent",
+                                },
+                              }
+                            : x
+                        )
                       );
+                      if (isDemoMode()) {
+                        writeDemoState((prev) => ({
+                          ...prev,
+                          customRequests: prev.customRequests.map((x) =>
+                            x.id === quoteModalReqId
+                              ? {
+                                  ...x,
+                                  status: "quoted",
+                                  quote: {
+                                    quoteNumber: res.quoteNumber || "DW-QT-NEW",
+                                    title: quoteTitle,
+                                    summary: "Includes 4-star hotels, private AC cab, pure-veg meals & Sugam darshan.",
+                                    totalAmount: quoteTotal,
+                                    perPersonPrice: Math.round(quoteTotal / 2),
+                                    status: "sent",
+                                  },
+                                }
+                              : x
+                          ),
+                        }));
+                      }
                       toast.success(`Quotation ${res.quoteNumber} sent to customer!`);
                       setQuoteModalReqId(null);
                     }
@@ -992,6 +1078,15 @@ export function AdminPortalClient({
                   });
                   if (res.ok) {
                     setSlidesList((prev) => prev.map((s) => (s.id === editingSlide.id ? editingSlide : s)));
+                    if (isDemoMode()) {
+                      writeDemoState((prev) => ({
+                        ...prev,
+                        heroSlides: {
+                          ...prev.heroSlides,
+                          [editingSlide.id]: editingSlide,
+                        },
+                      }));
+                    }
                     toast.success("Hero slide updated & published to public Home page.");
                   } else {
                     toast.error(res.error || "Failed to update slide");
@@ -1092,13 +1187,29 @@ export function AdminPortalClient({
                 <input type="number" defaultValue={5} className="min-h-[42px] w-full rounded-xl border border-[#EDE6DB] px-3 text-sm" />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => toast.success("Site settings & pricing rules updated.")}
-              className="min-h-[44px] rounded-full bg-[#E8731A] px-6 text-xs font-semibold text-white"
-            >
-              Save Settings
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => toast.success("Site settings & pricing rules updated.")}
+                className="min-h-[44px] rounded-full bg-[#E8731A] px-6 text-xs font-semibold text-white"
+              >
+                Save Settings
+              </button>
+              {isDemoMode() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetDemoState();
+                    setPkgList(packages);
+                    setSlidesList(homeSlides);
+                    toast.success("Demo data reset to factory seed state.");
+                  }}
+                  className="min-h-[44px] rounded-full border border-[#6E1423] px-6 text-xs font-semibold text-[#6E1423] hover:bg-[#FBF7F0]"
+                >
+                  Reset Demo Data
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

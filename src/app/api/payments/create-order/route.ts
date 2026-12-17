@@ -66,6 +66,17 @@ export async function POST(req: Request) {
 
     const bookingRef = `DW-BK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+      return NextResponse.json({
+        orderId: `order_demo_${Date.now()}`,
+        amount: payableAmount * 100,
+        currency: "INR",
+        bookingRef,
+        holdId: `hold_demo_${Date.now()}`,
+        mode: "demo_simulation",
+      });
+    }
+
     // Hold seats atomically when Supabase is configured
     const supabase = await createClient();
     const admin = createAdminClient();

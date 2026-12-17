@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { DashboardShell } from "@/components/portals/DashboardShell";
 import { portalCreateQuotation, portalUpdateLeadStatus } from "@/app/actions/portal";
 import { buildWhatsAppUrl, formatINR } from "@/lib/utils";
+import { isDemoMode } from "@/lib/demo/config";
+import { readDemoState, writeDemoState } from "@/lib/demo/store";
 import type { DepartureData } from "@/types/yatra";
 
 export function StaffPortalClient({
@@ -43,6 +45,41 @@ export function StaffPortalClient({
     { id: "t-2", title: "Verify Aadhaar ID for Smt. Sunanda Deshmukh before Feb 14 batch", done: false },
     { id: "t-3", title: "Confirm ground-floor rooms at Junnar hotel for Ashtavinayak batch", done: true },
   ]);
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    const sync = () => {
+      const st = readDemoState();
+      if (st.leads.length > 0) {
+        setLeads(
+          st.leads.slice(0, 8).map((l) => ({
+            id: l.id,
+            name: l.name,
+            phone: l.phone,
+            yatra: l.yatra,
+            status: l.status,
+            note: l.message || `${l.travellers} travellers from ${l.city}`,
+            followUp: "Scheduled today",
+          }))
+        );
+      }
+      if (st.travellers.length > 0) {
+        setManifest(
+          st.travellers.map((t, i) => ({
+            id: t.id,
+            name: t.fullName,
+            age: t.age,
+            room: `Room 10${i + 4} (Ground Floor)`,
+            idVerified: Boolean(t.docFileName),
+            medical: t.medicalNotes || "Standard pure-veg meal",
+          }))
+        );
+      }
+    };
+    sync();
+    window.addEventListener("dw:demo-updated", sync);
+    return () => window.removeEventListener("dw:demo-updated", sync);
+  }, []);
 
   const navItems = [
     { label: "My Desk", href: "/staff", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -143,6 +180,12 @@ export function StaffPortalClient({
                   onChange={async (e) => {
                     const s = e.target.value;
                     setLeads((prev) => prev.map((x) => (x.id === l.id ? { ...x, status: s } : x)));
+                    if (isDemoMode()) {
+                      writeDemoState((prev) => ({
+                        ...prev,
+                        leads: prev.leads.map((x) => (x.id === l.id ? { ...x, status: s } : x)),
+                      }));
+                    }
                     await portalUpdateLeadStatus(l.id, s);
                     toast.success("Lead status updated.");
                   }}

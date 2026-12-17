@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isDemoMode } from "@/lib/demo/config";
 
 export async function GET(req: Request) {
+  if (isDemoMode()) {
+    return NextResponse.json({ ok: true, message: "demo mode – skipped" });
+  }
+
   const secret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization");
   if (!secret || authHeader !== `Bearer ${secret}`) {
