@@ -68,17 +68,81 @@ export async function adminSavePackage(payload: {
     is_published: payload.isPublished,
   };
 
-  if (payload.id) {
+  if (payload.id && /^[0-9a-f-]{36}$/i.test(payload.id)) {
     const { error } = await admin.from("packages").update(record).eq("id", payload.id);
     if (error) return { ok: false, error: error.message };
   } else {
-    const { error } = await admin.from("packages").insert(record);
-    if (error) return { ok: false, error: error.message };
+    const { data: existing } = await admin
+      .from("packages")
+      .select("id")
+      .eq("code", payload.code)
+      .maybeSingle();
+    if (existing) {
+      const { error } = await admin.from("packages").update(record).eq("id", existing.id);
+      if (error) return { ok: false, error: error.message };
+    } else {
+      const { error } = await admin.from("packages").insert(record);
+      if (error) return { ok: false, error: error.message };
+    }
   }
 
   revalidateTag("packages");
   revalidatePath("/yatras");
+  revalidatePath(`/yatras/${payload.slug}`);
   revalidatePath("/");
+  return { ok: true };
+}
+
+export async function adminSaveHeroSlide(payload: {
+  id?: string;
+  pageKey: string;
+  headline: string;
+  accentWord: string;
+  subline: string;
+  ctaLabel: string;
+  ctaHref: string;
+}) {
+  await requireRole(["admin"]);
+  const admin = createAdminClient();
+  if (!admin) return { ok: true, mode: "preview" };
+
+  if (payload.id && /^[0-9a-f-]{36}$/i.test(payload.id)) {
+    const { error } = await admin
+      .from("hero_slides")
+      .update({
+        headline: payload.headline,
+        accent_word: payload.accentWord,
+        subline: payload.subline,
+        cta_label: payload.ctaLabel,
+        cta_href: payload.ctaHref,
+      })
+      .eq("id", payload.id);
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const { data: firstSlide } = await admin
+      .from("hero_slides")
+      .select("id")
+      .eq("page_key", payload.pageKey)
+      .order("sort_order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (firstSlide) {
+      const { error } = await admin
+        .from("hero_slides")
+        .update({
+          headline: payload.headline,
+          accent_word: payload.accentWord,
+          subline: payload.subline,
+          cta_label: payload.ctaLabel,
+          cta_href: payload.ctaHref,
+        })
+        .eq("id", firstSlide.id);
+      if (error) return { ok: false, error: error.message };
+    }
+  }
+
+  revalidatePath("/");
+  revalidatePath("/yatras");
   return { ok: true };
 }
 

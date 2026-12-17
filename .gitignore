@@ -2,9 +2,9 @@ node_modules/
 .next/
 out/
 build/
-.env
-.env.local
-.env.*.local
+.vercel/
+.env*
+!.env.example
 *.tsbuildinfo
 next-env.d.ts
 prisma/dev.db*

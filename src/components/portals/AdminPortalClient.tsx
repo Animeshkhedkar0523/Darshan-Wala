@@ -38,12 +38,13 @@ import { DashboardShell } from "@/components/portals/DashboardShell";
 import { formatINR } from "@/lib/utils";
 import {
   adminCreateStaffUser,
+  adminSaveHeroSlide,
   adminSavePackage,
   portalCreateQuotation,
   portalUpdateLeadStatus,
 } from "@/app/actions/portal";
 import { createClient } from "@/lib/supabase/client";
-import type { YatraPackage, DepartureData, ReviewData, FaqData } from "@/types/yatra";
+import type { YatraPackage, DepartureData, ReviewData, FaqData, HeroSlideData } from "@/types/yatra";
 
 const REVENUE_DATA = [
   { month: "Jul", revenue: 420000, bookings: 18 },
@@ -119,6 +120,7 @@ export function AdminPortalClient({
   departures,
   reviews,
   faqs,
+  homeSlides,
 }: {
   activeTab: string;
   userName: string;
@@ -127,8 +129,11 @@ export function AdminPortalClient({
   departures: DepartureData[];
   reviews: ReviewData[];
   faqs: FaqData[];
+  homeSlides: HeroSlideData[];
 }) {
   const [pkgList, setPkgList] = useState(packages);
+  const [slidesList, setSlidesList] = useState(homeSlides);
+  const [editingSlide, setEditingSlide] = useState<HeroSlideData | null>(homeSlides[0] ?? null);
   const [pkgSearch, setPkgSearch] = useState("");
   const [editingPkg, setEditingPkg] = useState<YatraPackage | null>(null);
   const [leads, setLeads] = useState(DEMO_LEADS);
@@ -924,6 +929,81 @@ export function AdminPortalClient({
           <h1 className="font-serif text-3xl font-semibold text-[#6E1423]">
             Content Manager (Slides, Reviews, FAQs)
           </h1>
+
+          {/* Hero Slides Editor */}
+          {editingSlide && (
+            <div className="card-sacred p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-serif text-xl font-semibold text-[#6E1423]">
+                  Edit Home Hero Slides (3s Slideshow)
+                </h2>
+                <select
+                  value={editingSlide.id}
+                  onChange={(e) => {
+                    const found = slidesList.find((s) => s.id === e.target.value);
+                    if (found) setEditingSlide(found);
+                  }}
+                  className="min-h-[38px] rounded-xl border border-[#EDE6DB] px-3 text-xs"
+                >
+                  {slidesList.map((s, idx) => (
+                    <option key={s.id} value={s.id}>
+                      Slide {idx + 1}: {s.headline.slice(0, 35)}...
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Headline</label>
+                  <input
+                    value={editingSlide.headline}
+                    onChange={(e) => setEditingSlide({ ...editingSlide, headline: e.target.value })}
+                    className="min-h-[40px] w-full rounded-xl border border-[#EDE6DB] px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Gold Accent Word</label>
+                  <input
+                    value={editingSlide.accentWord}
+                    onChange={(e) => setEditingSlide({ ...editingSlide, accentWord: e.target.value })}
+                    className="min-h-[40px] w-full rounded-xl border border-[#EDE6DB] px-3 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Subline</label>
+                <input
+                  value={editingSlide.subline}
+                  onChange={(e) => setEditingSlide({ ...editingSlide, subline: e.target.value })}
+                  className="min-h-[40px] w-full rounded-xl border border-[#EDE6DB] px-3 text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await adminSaveHeroSlide({
+                    id: editingSlide.id,
+                    pageKey: editingSlide.pageKey,
+                    headline: editingSlide.headline,
+                    accentWord: editingSlide.accentWord,
+                    subline: editingSlide.subline,
+                    ctaLabel: editingSlide.ctaLabel,
+                    ctaHref: editingSlide.ctaHref,
+                  });
+                  if (res.ok) {
+                    setSlidesList((prev) => prev.map((s) => (s.id === editingSlide.id ? editingSlide : s)));
+                    toast.success("Hero slide updated & published to public Home page.");
+                  } else {
+                    toast.error(res.error || "Failed to update slide");
+                  }
+                }}
+                className="min-h-[42px] rounded-full bg-[#E8731A] px-6 text-xs font-semibold text-white"
+              >
+                Save Hero Slide
+              </button>
+            </div>
+          )}
+
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="card-sacred p-6 space-y-3">
               <h2 className="font-serif text-xl font-semibold text-[#6E1423]">

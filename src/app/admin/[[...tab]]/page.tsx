@@ -1,7 +1,7 @@
 import React from "react";
 import { AdminPortalClient } from "@/components/portals/AdminPortalClient";
 import { getPortalUserContext } from "@/lib/auth-helpers";
-import { getAllDepartures, getAllPackages, getPublicFaqs, getPublicReviews } from "@/lib/queries";
+import { getAllDepartures, getAllPackages, getHeroSlides, getPublicFaqs, getPublicReviews } from "@/lib/queries";
 
 export default async function AdminPage({
   params,
@@ -11,12 +11,13 @@ export default async function AdminPage({
   const { tab } = await params;
   const activeTab = tab?.[0] ?? "overview";
 
-  const [user, packages, departures, reviews, faqs] = await Promise.all([
+  const [user, packages, departures, reviews, faqs, homeSlides] = await Promise.all([
     getPortalUserContext("admin"),
     getAllPackages(),
     getAllDepartures(),
     getPublicReviews(),
     getPublicFaqs(),
+    getHeroSlides("home"),
   ]);
 
   return (
@@ -28,6 +29,7 @@ export default async function AdminPage({
       departures={departures}
       reviews={reviews}
       faqs={faqs}
+      homeSlides={homeSlides}
     />
   );
 }

@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       if (admin && bookingRef) {
         const { data: booking } = await admin
           .from("bookings")
-          .select("id, total_amount, paid_amount, customer_id")
+          .select("id, total_amount, paid_amount, customer_id, departure_id, travellers_count")
           .eq("booking_ref", bookingRef)
           .maybeSingle();
 
@@ -51,6 +51,32 @@ export async function POST(req: Request) {
             .from("bookings")
             .update({ paid_amount: newPaid, status: nextStatus })
             .eq("id", booking.id);
+
+          if (booking.departure_id) {
+            const { data: dep } = await admin
+              .from("departures")
+              .select("booked_seats, total_seats")
+              .eq("id", booking.departure_id)
+              .maybeSingle();
+            if (dep) {
+              const updatedBooked = Math.min(
+                dep.total_seats,
+                (dep.booked_seats || 0) + (booking.travellers_count || 1)
+              );
+              await admin
+                .from("departures")
+                .update({
+                  booked_seats: updatedBooked,
+                  status: updatedBooked >= dep.total_seats ? "FULL" : updatedBooked >= dep.total_seats - 6 ? "FILLING_FAST" : "OPEN",
+                })
+                .eq("id", booking.departure_id);
+            }
+            await admin
+              .from("seat_holds")
+              .delete()
+              .eq("departure_id", booking.departure_id)
+              .eq("user_id", booking.customer_id);
+          }
 
           if (process.env.RESEND_API_KEY && paymentEntity?.email) {
             const resend = new Resend(process.env.RESEND_API_KEY);

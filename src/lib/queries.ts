@@ -194,6 +194,57 @@ export async function getAllCircuits(): Promise<CircuitData[]> {
 }
 
 export async function getAllDepartures(): Promise<DepartureData[]> {
+  try {
+    const supabase = await createClient();
+    if (supabase) {
+      const nowIso = new Date().toISOString();
+      const [{ data: deps }, { data: holds }] = await Promise.all([
+        supabase
+          .from("departures")
+          .select("*, packages(code, slug, title, duration_label, base_price)")
+          .is("deleted_at", null)
+          .order("departure_date", { ascending: true }),
+        supabase
+          .from("seat_holds")
+          .select("departure_id, seats_held")
+          .gte("expires_at", nowIso),
+      ]);
+
+      if (deps && deps.length > 0) {
+        const holdsByDep = new Map<string, number>();
+        (holds ?? []).forEach((h) => {
+          holdsByDep.set(h.departure_id, (holdsByDep.get(h.departure_id) ?? 0) + h.seats_held);
+        });
+
+        return deps.map((d) => {
+          const pkg = Array.isArray(d.packages) ? d.packages[0] : d.packages;
+          const activeHolds = holdsByDep.get(d.id) ?? 0;
+          const booked = (d.booked_seats ?? 0) + activeHolds;
+          const total = d.total_seats ?? 30;
+          const status: DepartureData["status"] =
+            booked >= total ? "FULL" : booked >= total - 6 ? "FILLING_FAST" : "OPEN";
+
+          return {
+            id: d.id,
+            packageSlug: pkg?.slug ?? "",
+            packageTitle: pkg?.title ?? "Sacred Yatra",
+            packageCode: pkg?.code ?? "",
+            departureDate: d.departure_date,
+            returnDate: d.return_date,
+            departureCity: d.departure_city,
+            totalSeats: total,
+            bookedSeats: Math.min(total, booked),
+            price: d.price_override ?? pkg?.base_price ?? 4999,
+            durationLabel: pkg?.duration_label ?? "2D/1N",
+            tourManager: d.tour_manager ?? "Pravin & Senior Guide",
+            status,
+          };
+        });
+      }
+    }
+  } catch {
+    // Fallback
+  }
   return SEED_DEPARTURES;
 }
 

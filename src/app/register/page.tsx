@@ -21,12 +21,13 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const supabase = createClient();
+      const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: signUpErr } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
           data: { full_name: fullName.trim(), phone: phone.trim() },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+          emailRedirectTo: `${baseUrl}/auth/callback?next=/account`,
         },
       });
       if (signUpErr) {
